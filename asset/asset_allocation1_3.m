@@ -296,6 +296,7 @@ refFile  = fullfile(dataDir, fileName);
 refTbl   = readtable(refFile);                 % columns: Asset, ReferenceWeight
 % align reference weights with the price columns (same order as assetNames)
 [found, loc] = ismember(assetNames, refTbl.Asset);
+assert(all(found), 'Reference weights are missing for some assets.');
 wRef = refTbl.ReferenceWeight(loc);            % N x 1, same order as assetNames
 
 % mandate

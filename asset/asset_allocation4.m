@@ -331,6 +331,9 @@ exportgraphics(gcf, fullfile(outDir, 'fig_ex4_groups.pdf'), 'ContentType', 'vect
 %% 11. Export: DYNAMIC_WEIGHTS and INFO in the weights file
 % the file already contains STATIC_WEIGHTS (Exercises 1-3)
 weightsFile = fullfile(outDir, 'Group03_Weights.xlsx');
+if ~isfile(weightsFile)
+    error('%s not found: run asset_allocation1_3.m first.', weightsFile);
+end
 
 nRows = nDates * N;
 rowDate = repelem((1:nDates)', N);                    % date index of each row
