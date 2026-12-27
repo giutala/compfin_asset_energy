@@ -1,0 +1,6 @@
+# Track only the two deliverable folders; everything else at the top level is ignored
+# (asset_dev, asset_old, energy_dev, teachers guidelines, ...).
+/*
+!/.gitignore
+!/asset/
+!/energy/
