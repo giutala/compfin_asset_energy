@@ -6,7 +6,7 @@
 %
 %  Requirements: MATLAB R2024b with the Financial Toolbox (Portfolio object)
 %  and the Optimization Toolbox (fmincon). Running time: about 3 minutes
-%  for the four exercises.
+%  for the four exercises and the test suite.
 %
 %  Runs the exercises in order. Each exercise is a self-contained script
 %  that reads the results of the previous ones from /results (.mat files),
@@ -26,12 +26,14 @@
 %                                  DYNAMIC_WEIGHTS
 %     functions/                   reusable functions (the "library"), including the
 %                                  course function computePerformanceMetrics.m
+%     tests/                       test suite (runAllTests)
 %     data/                        exam files (prices, mapping, reference weights, template)
 %     results/                     .mat outputs, Group03_Weights.xlsx, figures/ and tables/
 %
 %  Note: every exercise starts with "clearvars", which also clears the
 %  variables of this file. For this reason the project folder is made the
-%  current folder and the exercises are called by name.
+%  current folder, the exercises are called by name, and the flags are set
+%  only after the last exercise.
 %  =========================================================================
 
 cd(fileparts(mfilename('fullpath')));
@@ -40,3 +42,9 @@ run('Exercise1_MeanVariance.m');
 run('Exercise2_BlackLitterman.m');
 run('Exercise3_RiskBased.m');
 run('Exercise4_Strategy.m');
+
+runTests = true;          % false -> skip the test suite
+if runTests
+    addpath(fullfile(pwd, 'tests'));
+    runAllTests();
+end
