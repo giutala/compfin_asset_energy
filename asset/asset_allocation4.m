@@ -125,8 +125,8 @@ for k = nInit+1:nDates
         end
     end
     if isinf(bestValue)
-        warning('ERC prior: no start converged on %s, last solution kept.', datestr(d));
-        w0 = wTry;
+        warning('ERC prior: no start converged on %s, previous prior kept.', datestr(d));
+        w0 = W_prior(k-1,:)';                        % feasible: satisfies the cap and the equity floor
     end
     W_prior(k,:) = w0';
 
@@ -154,8 +154,13 @@ for k = nInit+1:nDates
     W_IV(k,:) = ((1./assetVol) / sum(1./assetVol))';
     % Max Sharpe with the historical mean of the same 12-month window, long-only, cap 35%
     muHist = mean(retWindow, 1)' * periodsPerYear;
-    W_MSR(k,:) = fmincon(@(w) -(w' * muHist) / sqrt(w' * Sigma * w), ones(N,1)/N, [], [], ...
-        Aeq, beq, lb, ub, [], options)';
+    [wMSR, ~, flagMSR] = fmincon(@(w) -(w' * muHist) / sqrt(w' * Sigma * w), ones(N,1)/N, [], [], ...
+        Aeq, beq, lb, ub, [], options);
+    if flagMSR <= 0
+        warning('Historical Max Sharpe: no convergence on %s, previous weights kept.', datestr(d));
+        wMSR = W_MSR(k-1,:)';
+    end
+    W_MSR(k,:) = wMSR';
 end
 
 %% 5. BL views and constrained Max Sharpe
@@ -385,8 +390,8 @@ function W = strategyWeights(kappa, theta, Signal, SigmaStore, piStore, W_prior,
             end
         end
         if isinf(bestValue)
-            warning('Max Sharpe with risk bands: no start converged at date %d, last solution kept.', k);
-            W(k,:) = wTry';
+            warning('Max Sharpe with risk bands: no start converged at date %d, prior kept.', k);
+            W(k,:) = w0';                             % feasible: the prior satisfies every constraint and band
         end
     end
 
