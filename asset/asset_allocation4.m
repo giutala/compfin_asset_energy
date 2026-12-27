@@ -13,6 +13,14 @@ dataDir = candidates{find(hasData, 1)};
 outDir  = fullfile(codeDir, 'output');
 if ~isfolder(outDir), mkdir(outDir); end
 
+% 4d: set to true once Exam_Asset_Prices_HiddenOOS.xlsx is released (put it next to
+% Exam_Asset_Prices.xlsx). Methodology, parameters and constraints are NOT changed: the
+% hidden prices are appended to the in-sample ones and the same monthly rule is run on
+% the whole history; performance is then also reported on the hidden period alone.
+runHiddenOOS = false;
+hiddenFile   = 'Exam_Asset_Prices_HiddenOOS.xlsx';
+oosStart     = datetime(2024, 1, 1);
+
 periodsPerYear = 252;
 rfAnnual = 0;
 lookbackMonths = 12;          % covariance, volatility and momentum use the last 12 calendar months
@@ -42,6 +50,10 @@ end
 validRows = ~any(ismissing(prices), 2);
 dates = dates(validRows);
 prices = prices(validRows,:);
+
+if runHiddenOOS
+    [dates, prices] = appendHiddenPrices(dates, prices, assetNames, fullfile(dataDir, hiddenFile));
+end
 
 % daily simple returns, each assigned to its ending date
 ret = prices(2:end,:) ./ prices(1:end-1,:) - 1;
@@ -208,6 +220,22 @@ fprintf('Net performance from the first optimised portfolio %s\n', datestr(btDat
 disp(Perf2);
 
 nYears = days(btDates(end) - btDates(1)) / 365.25;
+
+if runHiddenOOS
+    % 4d: performance on the hidden period only (same weights, same costs)
+    isOOS = btDates >= oosStart;
+    PerfOOS = table();  rowOOS = {};
+    for p = [1 3]                                    % strategy and Equal Weight benchmark
+        PerfOOS = [PerfOOS; computePerformanceMetrics(grossRet{p}(isOOS), periodsPerYear, rfAnnual)];
+        PerfOOS = [PerfOOS; computePerformanceMetrics(netRet{p}(isOOS),   periodsPerYear, rfAnnual)];
+        rowOOS = [rowOOS, {[labels{p} ' gross'], [labels{p} ' net']}];
+    end
+    PerfOOS.Properties.RowNames = rowOOS;
+    fprintf('\nHidden out-of-sample period %s - %s (rules unchanged)\n', datestr(min(btDates(isOOS))), datestr(max(btDates(isOOS))));
+    disp(PerfOOS);
+    fprintf('Average annual turnover on the hidden period: %.2f\n', ...
+        sum(turnover{1}(effectiveDates >= oosStart)) / (days(max(btDates) - min(btDates(isOOS))) / 365.25));
+end
 annTurnover = cellfun(@(x) sum(x(2:end)) / nYears, turnover);
 disp(array2table(annTurnover', 'VariableNames', labels, 'RowNames', {'Average annual turnover'}));
 
@@ -259,7 +287,8 @@ disp(array2table(capCount(capCount > 0), 'VariableNames', assetNames(capCount > 
 disp('Group risk bands (strategy): months at the lower / upper bound');
 disp(array2table([sum(atLower)', sum(atUpper)'], 'VariableNames', {'Lower','Upper'}, 'RowNames', groupNames));
 
-%% 9. Sensitivity to kappa and theta (net, full in-sample period)
+%% 9. Sensitivity to kappa and theta (net, full in-sample period; skipped in the hidden-OOS run)
+if ~runHiddenOOS
 kappaGrid = [0.05; 0.10; 0.20];
 thetaGrid = [0.15; 0.25; 0.30; 0.50];
 Sens = zeros(numel(kappaGrid)*numel(thetaGrid), 7);
@@ -284,6 +313,7 @@ W6 = strategyWeights(kappa, theta, Signal6, SigmaStore, piStore, W_prior, G, nIn
 disp('Momentum 6-1 (net, 2010-2023)');
 disp(computePerformanceMetrics(net6, periodsPerYear, rfAnnual));
 fprintf('Turnover: %.2f\n', sum(to6(2:end))/nYears);
+end
 
 %% 10. Figures
 colStrategy = [0 0.45 0.74];
@@ -430,4 +460,40 @@ function [gross, net, turnover] = runBacktest(Wt, retBt, rebalRows, costRate)
         net(t) = rp - cost;
         w = w .* (1 + r) / (1 + rp);                   % weights drift with returns
     end
+end
+
+function [dates, prices] = appendHiddenPrices(dates, prices, assetNames, hiddenPath)
+% append the hidden-period prices (4d), chaining the index levels at the junction
+    if ~isfile(hiddenPath)
+        error('Hidden-period file %s not found.', hiddenPath);
+    end
+    H = readtable(hiddenPath, 'VariableNamingRule', 'preserve');
+    hDates = H{:,1};
+    if ~isdatetime(hDates)
+        if isnumeric(hDates), hDates = datetime(hDates, 'ConvertFrom', 'excel'); else, hDates = datetime(hDates); end
+    end
+    [ok, loc] = ismember(assetNames, H.Properties.VariableNames);
+    if ~all(ok)
+        error('The hidden file does not contain all the assets.');
+    end
+    hPrices = H{:, loc};
+    keep = ~any(ismissing(hPrices), 2);
+    hDates = hDates(keep);  hPrices = hPrices(keep,:);
+    iOverlap = find(hDates == dates(end), 1);
+    if ~isempty(iOverlap)
+        scale = prices(end,:) ./ hPrices(iOverlap,:);      % same index, possibly rebased
+    else
+        % no common date: the indices are assumed to continue the in-sample levels,
+        % unless they were rebased (first level far from the last in-sample level)
+        scale = ones(1, numel(assetNames));
+        if any(abs(hPrices(1,:) ./ prices(end,:) - 1) > 0.2)
+            warning(['Hidden prices look rebased and share no date with the in-sample file: ' ...
+                     'the first hidden-day return is set to zero.']);
+            scale = prices(end,:) ./ hPrices(1,:);
+        end
+    end
+    isNew = hDates > dates(end);
+    dates  = [dates; hDates(isNew)];
+    prices = [prices; hPrices(isNew,:) .* scale];
+    fprintf('Hidden period appended: %d new days, %s - %s\n', sum(isNew), datestr(min(hDates(isNew))), datestr(max(hDates(isNew))));
 end
