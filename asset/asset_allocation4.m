@@ -26,7 +26,7 @@ tau = 1/periodsPerYear;       % one year of daily data
 costRate = 0.0010;            % 10 bps x turnover
 
 %% 2. Data
-TBL = readtable(fullfile(dataDir, 'Exam_Asset_Prices.xlsx'), 'Sheet', 'Sheet1');
+TBL = readtable(fullfile(dataDir, 'Exam_Asset_Prices.xlsx'), 'Sheet', 'Sheet1', 'VariableNamingRule', 'preserve');
 rawDates = TBL{:,1};
 assetNames = TBL.Properties.VariableNames(2:end);
 prices = TBL{:,2:end};

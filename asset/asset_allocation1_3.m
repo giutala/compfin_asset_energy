@@ -17,7 +17,7 @@ fileName = 'Exam_Asset_Prices.xlsx';
 sheetName = 'Sheet1';
 
 pricesFile  = fullfile(dataDir, fileName);
-TBL = readtable(pricesFile, 'Sheet', sheetName);
+TBL = readtable(pricesFile, 'Sheet', sheetName, 'VariableNamingRule', 'preserve');
 rawDates = TBL{:,1};
 assetNames = TBL.Properties.VariableNames(2:end);
 prices = TBL{:,2:end};
