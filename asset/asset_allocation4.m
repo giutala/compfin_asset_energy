@@ -2,10 +2,16 @@
 clear; close all; clc;
 
 %% 1. Settings
-% path to data (Current Folder must be the code folder)
-codeDir = pwd;
-dataDir = fullfile(codeDir, '..', 'data');
-outDir  = fullfile(codeDir, '..', 'output');
+codeDir = fileparts(mfilename('fullpath'));
+if isempty(codeDir), codeDir = pwd; end
+candidates = {codeDir, fullfile(codeDir, 'data'), fullfile(codeDir, '..', 'data')};
+hasData = cellfun(@(d) isfile(fullfile(d, 'Exam_Asset_Prices.xlsx')), candidates);
+if ~any(hasData)
+    error('Exam_Asset_Prices.xlsx not found in the code folder, in code/data or in ../data.');
+end
+dataDir = candidates{find(hasData, 1)};
+outDir  = fullfile(codeDir, 'output');
+if ~isfolder(outDir), mkdir(outDir); end
 
 periodsPerYear = 252;
 rfAnnual = 0;

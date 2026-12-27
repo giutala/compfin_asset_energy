@@ -1,9 +1,16 @@
 %% General setting
 clear; close all; clc; 
 
-% path to data (Current Folder must be the code folder)
-codeDir = pwd;
-dataDir = fullfile(codeDir, '..', 'data');
+codeDir = fileparts(mfilename('fullpath'));
+if isempty(codeDir), codeDir = pwd; end
+candidates = {codeDir, fullfile(codeDir, 'data'), fullfile(codeDir, '..', 'data')};
+hasData = cellfun(@(d) isfile(fullfile(d, 'Exam_Asset_Prices.xlsx')), candidates);
+if ~any(hasData)
+    error('Exam_Asset_Prices.xlsx not found in the code folder, in code/data or in ../data.');
+end
+dataDir = candidates{find(hasData, 1)};
+outDir = fullfile(codeDir, 'output');
+if ~isfolder(outDir), mkdir(outDir); end
 
 % read prices
 fileName = 'Exam_Asset_Prices.xlsx';
@@ -235,7 +242,7 @@ nexttile; imagesc(corrEva); caxis([-1 1]); axis square; title('Evaluation 2020-2
 set(gca,'XTick',1:N,'XTickLabel',assetNames,'YTick',1:N,'YTickLabel',[], ...
     'TickLabelInterpreter','none','FontSize',7); xtickangle(45);
 colorbar;
-% exportgraphics(gcf, fullfile(codeDir,'..','output','fig_ex1_corr.pdf'), 'ContentType','vector');
+% exportgraphics(gcf, fullfile(outDir,'fig_ex1_corr.pdf'), 'ContentType','vector');
 
 % realised performance of each single asset (each column of eye(N) = 100% in one asset)
 PerfAssets = table();
@@ -273,7 +280,7 @@ legend({'Frontier 1a', 'Frontier 1b', ...
         'Location', 'southeast', 'FontSize', 8);
 
 % export as PDF
-% exportgraphics(gcf, fullfile(codeDir, '..', 'output', 'fig_ex1_frontiers.pdf'), 'ContentType', 'vector');
+% exportgraphics(gcf, fullfile(outDir, 'fig_ex1_frontiers.pdf'), 'ContentType', 'vector');
 
 %% 2 — Black–Litterman Portfolio Construction
 %% 2a — Baseline Black–Litterman allocation
@@ -748,7 +755,7 @@ if any(abs(sum(W_export,1) - 1) > 1e-12),      error('Weights do not sum to 1.')
 
 % Copy the empty template into the output folder and fill the copy
 templateFile = fullfile(dataDir, 'Weights_Template_Version_A.xlsx');
-outFile = fullfile(codeDir, '..', 'output', 'Group03_Weights.xlsx');
+outFile = fullfile(outDir, 'Group03_Weights.xlsx');
 copyfile(templateFile, outFile);
 
 staticTbl = readtable(outFile, 'Sheet', 'STATIC_WEIGHTS');
