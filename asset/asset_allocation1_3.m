@@ -395,7 +395,7 @@ P3 = P(3,:);  Om3 = tau * (P3*Sigma*P3');
 mid3 = P3*priorMeanCov*P3' + Om3;
 mu3  = piEq + priorMeanCov*P3' * (mid3 \ (Q(3) - P3*piEq));
 S3   = Sigma + priorMeanCov - priorMeanCov*P3' * (mid3 \ (P3*priorMeanCov));
-disp(100 * ((lambda*S3) \ mu3)');
+fprintf('Unconstrained BL weights with View 3 only (%%): %s\n', mat2str(round(100 * ((lambda*S3) \ mu3)', 2)));
 
 %% 2b — Confidence experiment
 % Build new view uncertainty and compute the BL posterior
@@ -735,6 +735,45 @@ end
 Perf_3.Properties.RowNames = labels_3perf;          % AnnReturn = CAGR here
 disp(Perf_3);
 
+%% Supporting statistics quoted in the text of the report
+fprintf('\n---------- Supporting statistics quoted in the report ----------\n');
+% Exercise 1: end points of the two frontiers
+fprintf('1a frontier: GMV vol %.2f%%, highest return %.2f%% | 1b frontier: GMV vol %.2f%%, highest return %.2f%%\n', ...
+    100*volGMV_1a, 100*max(retFront_1a), 100*volGMV_1b, 100*max(retFront_1b));
+% Exercise 1.4 and 3.4: calendar-year 2022 returns and the change in volatilities and correlations
+is2022 = year(retDates) == 2022;
+disp(array2table(100*[prod(1 + ret(is2022,:), 1) - 1; assetVol'; std(retEva)*sqrt(periodsPerYear)], ...
+    'VariableNames', assetNames, 'RowNames', {'Return2022Pct','VolEstPct','VolEvaPct'}));
+iFI = ismember(assetNames, [govBondAssets; creditAssets]);
+iEq = ismember(assetNames, equityAssets);
+iAll = true(1, N);
+pairs = {'all pairs', iAll, iAll; 'within fixed income', iFI, iFI; 'fixed income - equity', iFI, iEq; 'within equity', iEq, iEq};
+for k = 1:size(pairs, 1)
+    fprintf('Average correlation, %s: %.2f (2010-2019) -> %.2f (2020-2023)\n', pairs{k,1}, ...
+        pairMean(corrMat, pairs{k,2}, pairs{k,3}), pairMean(corrEva, pairs{k,2}, pairs{k,3}));
+end
+named = {'Credit_A','Credit_B'; 'GovBond_A','Equity_A'; 'Credit_A','Equity_A'};
+for k = 1:size(named, 1)
+    a = strcmp(assetNames, named{k,1});  b = strcmp(assetNames, named{k,2});
+    fprintf('Correlation %s - %s: %.2f -> %.2f\n', named{k,1}, named{k,2}, corrMat(a,b), corrEva(a,b));
+end
+% Exercise 1.3: share of the L1 distance due to GovBond_B
+iGB = strcmp(assetNames, 'GovBond_B');
+fprintf('1c: L1 distance %.1f%%, of which GovBond_B %.1f%%\n', 100*deltaResampled, 100*abs(wResampled(iGB) - wMS_1b(iGB)));
+% Exercise 2: risk aversion, correlations with the reference, view volatility, one view at a time
+fprintf('2a: lambda = %.2f\n', lambda);
+corrRef = (Sigma*wRef) ./ (assetVol * sqrt(wRef'*Sigma*wRef));
+disp(array2table(corrRef', 'VariableNames', assetNames, 'RowNames', {'CorrWithReference'}));
+fprintf('2a: volatility of the View 3 portfolio %.2f%%\n', 100*sqrt(P(3,:)*Sigma*P(3,:)'));
+for k = 2:3
+    Pk = P(k,:);  Om = tau * (c1(k) * (Pk*Sigma*Pk'));
+    muK = piEq + priorMeanCov*Pk' * ((Pk*priorMeanCov*Pk' + Om) \ (Q(k) - Pk*piEq));
+    fprintf('2a: View %d alone -> posterior Equity_C - Equity_B spread %.2f%%\n', k, 100*(P(2,:)*muK));
+end
+fprintf('2c: Neff of MS hist. (BL mandate) %.2f\n', 1/sum(wMS_hist_2c.^2));
+% Exercise 3c: share of capital reallocated (half the L1 distance)
+fprintf('3c: capital reallocated GMV %.1f%%, ERC %.1f%%\n', 50*L1_3c(1), 50*L1_3c(2));
+
 %% Export weights to the template (Exercises 1-3)
 groupID = "Group03";                                 
 
@@ -777,3 +816,13 @@ writematrix(weightCol,             outFile, 'Sheet', 'STATIC_WEIGHTS', 'Range', 
 writematrix(groupID,               outFile, 'Sheet', 'INFO',           'Range', 'A2');
 
 fprintf('Weights written to %s (%d rows)\n', outFile, nRows);
+
+%% Local functions
+function m = pairMean(C, a, b)
+% average correlation between the assets selected by a and b (distinct pairs only)
+    block = C(a, b);
+    if isequal(a, b)
+        block = block(triu(true(size(block)), 1));
+    end
+    m = mean(block(:));
+end

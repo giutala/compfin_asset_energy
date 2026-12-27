@@ -105,6 +105,8 @@ options = optimoptions('fmincon', 'Display', 'off', 'Algorithm', 'sqp', ...
 W_prior = nan(nDates, N);
 Signal  = nan(nDates, N);
 Signal6 = nan(nDates, N);                            % 6-1 momentum (sensitivity only)
+Mom12   = nan(nDates, N);                            % raw 12-1 return (diagnostics only)
+SignalRaw = nan(nDates, N);                          % signal before winsorisation (diagnostics only)
 W_prior(1:nInit,:) = 1/N;                            % initial dates: Equal Weight
 SigmaStore = cell(nDates, 1);
 piStore = cell(nDates, 1);
@@ -153,6 +155,8 @@ for k = nInit+1:nDates
     pSkip  = prices(iSkip,:);                        % price 1 month ago
     m = (pSkip ./ pStart - 1)' ./ assetVol;          % return from t-12m to t-1m per unit of risk
     Signal(k,:) = min(max(m - mean(m), -2), 2)';     % relative signal, winsorised at +-2
+    Mom12(k,:) = pSkip ./ pStart - 1;
+    SignalRaw(k,:) = (m - mean(m))';
 
     % 6-1 momentum, same construction
     i6 = find(dates < monthStart - calmonths(5), 1, 'last');  if isempty(i6), i6 = 1; end
@@ -297,6 +301,8 @@ for a = 1:numel(kappaGrid)
     for b = 1:numel(thetaGrid)
         Ws = strategyWeights(kappaGrid(a), thetaGrid(b), Signal, SigmaStore, piStore, W_prior, G, nInit, ...
             c, tau, minEquity, lb, ub, options);
+        if kappaGrid(a) == kappa && thetaGrid(b) == min(thetaGrid), W_thetaLow = Ws; end
+        if kappaGrid(a) == kappa && thetaGrid(b) == max(thetaGrid), W_thetaHigh = Ws; end
         [~, netS, toS] = runBacktest(Ws, retBt, rebalRows, costRate);
         m = computePerformanceMetrics(netS, periodsPerYear, rfAnnual);
         r = r + 1;
@@ -313,7 +319,44 @@ W6 = strategyWeights(kappa, theta, Signal6, SigmaStore, piStore, W_prior, G, nIn
 disp('Momentum 6-1 (net, 2010-2023)');
 disp(computePerformanceMetrics(net6, periodsPerYear, rfAnnual));
 fprintf('Turnover: %.2f\n', sum(to6(2:end))/nYears);
+fprintf('Average L1 distance between the weights with theta = %.2f and %.2f: %.1f%%\n', min(thetaGrid), ...
+    max(thetaGrid), 100*mean(sum(abs(W_thetaLow(decisions,:) - W_thetaHigh(decisions,:)), 2)));
 end
+
+%% 9b. Supporting statistics quoted in the text of the report
+fprintf('\n---------- Supporting statistics quoted in the report ----------\n');
+% signal: hit rate of the sign of the 12-1 return on the next month's return, winsorised share
+iForm = arrayfun(@(d) find(dates == d, 1), formationDates);
+nextRet = prices(iForm(decisions(1:end-1)+1),:) ./ prices(iForm(decisions(1:end-1)),:) - 1;
+hit = mean(sign(Mom12(decisions(1:end-1),:)) == sign(nextRet), 1);
+fprintf('Sign of 12-1 return = sign of next month return: %.0f%% to %.0f%% of the months across assets\n', ...
+    100*min(hit), 100*max(hit));
+fprintf('Winsorised signal observations: %.1f%%\n', 100*mean(abs(SignalRaw(decisions,:)) > 2, 'all'));
+% monthly net returns: beat rate against the prior
+monthKey = year(btDates)*12 + month(btDates);
+[gm, uKey] = findgroups(monthKey);                  % uKey: sorted months, one row each
+monthly = cell2mat(cellfun(@(x) splitapply(@(r) prod(1 + r) - 1, x, gm), netRet', 'UniformOutput', false));
+optimised = uKey >= monthKey(rebalRows(nInit+1));    % months from the first optimised portfolio
+fprintf('Strategy beats the prior in %.0f%% of the months (from %s)\n', ...
+    100*mean(monthly(optimised, 1) > monthly(optimised, 2)), datestr(btDates(rebalRows(nInit+1))));
+% the 10% worst months of the Equal Weight benchmark (common sell-offs): average loss of each rule
+nWorst = ceil(0.10 * size(monthly, 1));
+[~, iWorstEW] = mink(monthly(:,3), nWorst);
+disp(array2table(100*mean(monthly(iWorstEW,:), 1), 'VariableNames', labels, ...
+    'RowNames', {'Equal Weight 10% worst months (net, %)'}));
+% calendar-year 2022 (net)
+is2022 = year(btDates) == 2022;
+r2022 = cellfun(@(x) prod(1 + x(is2022)) - 1, netRet)';
+disp(array2table(100*r2022, 'VariableNames', labels, 'RowNames', {'Net return 2022 (%)'}));
+if exist('net6', 'var'), fprintf('Momentum 6-1, net return 2022: %.1f%%\n', 100*(prod(1 + net6(is2022)) - 1)); end
+% allocation of the strategy and of the prior at the decision dates
+iFI = G(2,:) + G(3,:);
+fprintf('Average L1 distance strategy - prior: %.1f%%\n', 100*mean(sum(abs(W(decisions,:) - W_prior(decisions,:)), 2)));
+fprintf('Average group weights of the strategy (%%): %s\n', mat2str(round(100*mean(W(decisions,:) * G', 1), 1)));
+fprintf('Fixed income of the strategy: %.0f%% to %.0f%%; of the prior: average %.0f%%\n', ...
+    100*min(W(decisions,:) * iFI'), 100*max(W(decisions,:) * iFI'), 100*mean(W_prior(decisions,:) * iFI'));
+f2022 = find(year(formationDates) == 2021 & month(formationDates) == 12, 1):find(year(formationDates) == 2022 & month(formationDates) == 12, 1);
+fprintf('Fixed income of the strategy, formation dates Dec-2021 .. Dec-2022 (%%): %s\n', mat2str(round(100*(W(f2022,:) * iFI')', 0)));
 
 %% 10. Figures
 colStrategy = [0 0.45 0.74];
