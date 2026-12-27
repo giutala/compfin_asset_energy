@@ -1,4 +1,10 @@
 %% Exercise 4 - BL momentum views on an ERC prior with group risk bands
+% Group 03, Version A (Computational Finance - Asset Management 2026/27).
+% Dynamic strategy, rebalanced monthly; backtest on 2010-2023 (4b-4c) and, with
+% runHiddenOOS = true, the same rules applied unchanged to the hidden period (4d).
+% Run asset_allocation1_3.m first: it creates output/Group03_Weights.xlsx (STATIC_WEIGHTS),
+% to which this script adds DYNAMIC_WEIGHTS and the INFO row.
+% Requires the Optimization Toolbox (fmincon); run on R2024b.
 clear; close all; clc;
 
 %% 1. Settings
@@ -412,6 +418,7 @@ nRows = nDates * N;
 rowDate = repelem((1:nDates)', N);                    % date index of each row
 rowAsset = repmat((1:N)', nDates, 1);                 % asset index of each row
 Wexp = W';
+formationDates.Format = 'yyyy-MM-dd';  effectiveDates.Format = 'yyyy-MM-dd';
 Dynamic = table(repmat("Group03", nRows, 1), repmat("A", nRows, 1), repmat("E4_STRATEGY", nRows, 1), ...
     formationDates(rowDate), effectiveDates(rowDate), string(assetNames(rowAsset))', Wexp(:), ...
     'VariableNames', {'Group_ID','Version','Strategy_ID','Formation_Date','Effective_From','Asset','Weight'});

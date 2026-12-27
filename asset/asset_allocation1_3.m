@@ -1,3 +1,12 @@
+%% Exercises 1-3 - Group 03, Version A (Computational Finance - Asset Management 2026/27)
+% Static portfolios: mean-variance and resampling (Ex. 1), Black-Litterman (Ex. 2),
+% risk-based allocations under correlation stress (Ex. 3). Weights are estimated once on
+% the Estimation Period (2010-2019) and evaluated on 2020-2023; they are written to
+% output/Group03_Weights.xlsx (sheet STATIC_WEIGHTS), copied from the exam template.
+% Requires the Financial and Optimization Toolboxes (Portfolio object, fmincon); run on R2024b.
+% Data files (Exam_Asset_Prices.xlsx, Exam_Asset_Mapping.xlsx, BL_Reference_Weights_A.xlsx,
+% Weights_Template_Version_A.xlsx) are read from the code folder, from code/data or from ../data.
+
 %% General setting
 clear; close all; clc; 
 
@@ -280,7 +289,7 @@ legend({'Frontier 1a', 'Frontier 1b', ...
         'Location', 'southeast', 'FontSize', 8);
 
 % export as PDF
-% exportgraphics(gcf, fullfile(outDir, 'fig_ex1_frontiers.pdf'), 'ContentType', 'vector');
+exportgraphics(gcf, fullfile(outDir, 'fig_ex1_frontiers.pdf'), 'ContentType', 'vector');
 
 %% 2 — Black–Litterman Portfolio Construction
 %% 2a — Baseline Black–Litterman allocation
