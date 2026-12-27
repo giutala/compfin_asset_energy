@@ -2,5 +2,6 @@
 # (asset_dev, asset_old, energy_dev, teachers guidelines, ...).
 /*
 !/.gitignore
+!/README.md
 !/asset/
 !/energy/
