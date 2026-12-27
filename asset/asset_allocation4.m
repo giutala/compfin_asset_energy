@@ -395,9 +395,11 @@ function W = strategyWeights(kappa, theta, Signal, SigmaStore, piStore, W_prior,
         end
     end
 
-    % remove numerical noise and renormalise
+    % remove numerical noise and renormalise; then clip the solver's ~1e-16 overshoot of the
+    % cap (clipping after renormalising keeps every weight <= cap; the sum stays 1 within 1e-15)
     W(abs(W) <= 1e-8) = 0;
     W = W ./ sum(W, 2);
+    W = min(W, ub');
 end
 
 function [gross, net, turnover] = runBacktest(Wt, retBt, rebalRows, costRate)
