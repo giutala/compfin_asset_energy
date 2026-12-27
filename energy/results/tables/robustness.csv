@@ -1,0 +1,8 @@
+Variant,Description,N95,Chooser,ChooserAllFactors,SwingDP_N15
+literal,"literal G&S (sample selection, residual returns, filling, q = 1)",18,88.9099902229582,89.4194847546351,709.738778728235
+C1,"+ 5-day covariance (C1)",11,85.7313853369326,86.1813117365719,701.283145976425
+C2,"+ selection on the calibration window (C2)",11,85.9485364044209,86.305165002683,700.790548874421
+C3,"+ cover returns (C3)",9,85.4679760082691,85.8184351018741,698.42842189163
+final,"+ no filling (C4) = final model",7,85.4182837579883,85.8019738698717,699.967102439548
+FR_M3,"final model, FR M3 kept (automatic window rule)",8,85.4360340404409,85.7873094282455,700.783031143589
+business,"final model, swing on the 22 business days",7,NaN,NaN,699.421278710185
